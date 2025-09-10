@@ -1,0 +1,963 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Advanced WordPress Developer Challenge</title>
+    
+    <script src="https://cdn.tailwindcss.com"></script>
+    
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Montserrat:ital,wght@0,300;0,400;0,700;1,300&display=swap" rel="stylesheet">
+    
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+
+    <style>
+        /* Applying Montserrat as the default font */
+        body {
+            font-family: 'Montserrat', sans-serif;
+            background-color: #f3f4f6; /* light gray */
+        }
+
+        /* --- Content Protection --- */
+        .no-select {
+            -webkit-user-select: none; /* Safari */
+            -moz-user-select: none; /* Firefox */
+            -ms-user-select: none; /* IE10+/Edge */
+            user-select: none; /* Standard */
+        }
+        
+        /* Custom Styles based on requirements */
+        .primary-accent-bg { background-color: #0073AA; } /* WordPress Blue */
+        .primary-accent-text { color: #0073AA; }
+        .primary-accent-border { border-color: #0073AA; }
+        
+        /* Typography - Reduced font sizes */
+        h1 { font-size: 16px; font-weight: 700; } /* bold */
+        h2 { font-size: 14px; font-weight: 300; } /* light */
+        p, .answer-option, .form-input, .form-select { font-size: 13px; font-weight: 300; } /* light */
+        .note-text { font-size: 11px; font-weight: 300; font-style: italic; } /* light, italic */
+        .question-text { font-weight: 700; } /* bold */
+
+        /* Instruction list styling */
+        .instruction-list li {
+            font-size: 12px;
+            line-height: 1.7; /* Increased line spacing */
+        }
+        @media (max-width: 640px) {
+            .instruction-list li {
+                font-size: 10px;
+            }
+        }
+
+        /* Input field focus highlight */
+        .form-input:focus, .form-select:focus {
+            outline: none;
+            box-shadow: 0 0 0 2px rgba(0, 115, 170, 0.4);
+            border-color: #0073AA;
+        }
+        
+        /* Custom progress bar transition */
+        .progress-bar-inner {
+            transition: width 0.5s ease-in-out;
+        }
+
+        /* Fixed height for quiz container to prevent layout shifts */
+        #quiz-container, #debug-challenge-container {
+            min-height: 450px;
+        }
+
+        /* Styling for the answer options */
+        .answer-option {
+            border: 2px solid transparent;
+            transition: all 0.2s ease-in-out;
+            cursor: pointer;
+        }
+        
+        .answer-option.selected {
+            border-color: #0073AA;
+            background-color: rgba(0, 115, 170, 0.05);
+        }
+        
+        #app-container {
+            height: 100vh;
+            overflow-y: auto;
+        }
+
+        .step-transition {
+            transition: opacity 0.3s ease-in-out;
+        }
+
+        .fade-out { opacity: 0; }
+        .fade-in { opacity: 1; }
+
+        .spinner {
+            border: 2px solid #f3f3f3;
+            border-top: 2px solid #0073AA;
+            border-radius: 50%;
+            width: 16px;
+            height: 16px;
+            animation: spin 1s linear infinite;
+            display: inline-block;
+            margin-right: 8px;
+        }
+
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+        
+        /* Styles for the code editor and test results */
+        #code-editor {
+            font-family: monospace;
+            font-size: 14px;
+            line-height: 1.5;
+            background-color: #2d2d2d;
+            color: #d4d4d4;
+            border: 1px solid #444;
+            border-radius: 8px;
+            padding: 1rem;
+            height: 300px;
+            resize: vertical;
+        }
+        .test-result-item {
+            font-family: monospace;
+            font-size: 12px;
+        }
+    </style>
+</head>
+<body class="bg-white no-select">
+
+    <div id="app-container" class="w-full bg-white">
+        <div class="p-6 md:p-8 max-w-4xl mx-auto w-full flex flex-col justify-center min-h-full">
+            <!-- Header -->
+            <div class="text-center mb-6">
+                <h1 class="text-lg md:text-xl font-bold primary-accent-text">Advanced WordPress Developer Challenge</h1>
+                <p class="text-gray-500 mt-1 text-sm">A practical assessment for professional WordPress developers.</p>
+            </div>
+
+            <!-- Progress Bar -->
+            <div id="progress-bar-container" class="w-full bg-gray-200 rounded-full h-2.5 mb-6 hidden">
+                <div id="progress-bar" class="primary-accent-bg h-2.5 rounded-full progress-bar-inner" style="width: 0%"></div>
+            </div>
+
+            <!-- Step 1: User Info -->
+            <div id="step1" class="step-transition fade-in">
+                <div class="text-center mb-6">
+                    <h1 class="text-gray-800">Tell us about you</h1>
+                    <h2 class="text-gray-600">Enter your details to begin the assessment.</h2>
+                </div>
+                <div class="space-y-4 mb-4">
+                    <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+                        <input type="text" id="fullName" placeholder="Full Name" class="form-input w-full p-3 h-12 bg-gray-100 rounded-lg border-2 border-transparent">
+                        <input type="email" id="email" placeholder="Email Address" class="form-input w-full p-3 h-12 bg-gray-100 rounded-lg border-2 border-transparent">
+                        <input type="tel" id="phone" placeholder="Phone Number" class="form-input w-full p-3 h-12 bg-gray-100 rounded-lg border-2 border-transparent">
+                    </div>
+                    <div class="grid grid-cols-1">
+                        <input type="text" id="portfolioLink" placeholder="Portfolio / GitHub Link" class="form-input w-full p-3 h-12 bg-gray-100 rounded-lg border-2 border-transparent">
+                    </div>
+                </div>
+                <div class="bg-blue-50 p-4 rounded-lg text-center mb-6">
+                    <p class="note-text text-blue-800"><span class="font-bold">Please Note:</span> This information will be used to contact you regarding next steps. Ensure all details are accurate.</p>
+                </div>
+                <div class="text-center flex items-center justify-center space-x-4">
+                    <button id="show-instructions-btn" class="primary-accent-bg text-white font-bold py-3 px-8 rounded-lg shadow-md hover:opacity-90 transition-opacity flex items-center justify-center">
+                        Next
+                    </button>
+                    <button id="open-validator-btn" class="p-3 bg-gray-200 rounded-full shadow-md hover:bg-gray-300 transition-colors" title="Validate Certificate">
+                        <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" fill="currentColor" class="bi bi-patch-check-fill text-gray-700" viewBox="0 0 16 16"><path d="M10.067.87a2.89 2.89 0 0 0-4.134 0l-.622.638-.89-.011a2.89 2.89 0 0 0-2.924 2.924l.01.89-.636.622a2.89 2.89 0 0 0 0 4.134l.637.622-.011.89a2.89 2.89 0 0 0 2.924 2.924l.89-.01.622.636a2.89 2.89 0 0 0 4.134 0l.622-.637.89.011a2.89 2.89 0 0 0 2.924-2.924l-.01-.89.636-.622a2.89 2.89 0 0 0 0-4.134l-.637-.622.011-.89a2.89 2.89 0 0 0-2.924-2.924l-.89.01-.622-.636zm.287 5.984-3 3a.5.5 0 0 1-.708 0l-1.5-1.5a.5.5 0 1 1 .708-.708L7 8.793l2.646-2.647a.5.5 0 0 1 .708.708z"/></svg>
+                    </button>
+                </div>
+                 <div id="error-container" class="text-center mt-4 hidden">
+                    <p id="error-message" class="text-red-500 font-bold"></p>
+                </div>
+            </div>
+
+            <!-- Instructions Step -->
+            <div id="step-instructions" class="hidden step-transition">
+                <div class="text-center mb-6">
+                    <h1 class="text-gray-800">Test Instructions</h1>
+                    <h2 class="text-gray-600">Please read the following carefully before you begin.</h2>
+                </div>
+                <div class="text-left max-w-2xl mx-auto bg-gray-50 p-6 rounded-lg">
+                    <ol class="list-decimal list-inside space-y-3 instruction-list">
+                        <li>The test has two parts: a multiple-choice quiz and a live debugging challenge.</li>
+                        <li>You will have <b>40 seconds</b> for each multiple-choice question.</li>
+                        <li>After the quiz, you will have <b>3 minutes</b> for the debugging challenge.</li>
+                        <li>Upon completion, you will be awarded a personalized, downloadable certificate with your score.</li>
+                        <li>A full review of your answers will be displayed at the end.</li>
+                        <li>There is <b>no negative marking</b>. Good luck!</li>
+                    </ol>
+                </div>
+                 <div class="text-center mt-8">
+                    <button id="start-quiz-btn" class="primary-accent-bg text-white font-bold py-3 px-8 rounded-lg shadow-md hover:opacity-90 transition-opacity flex items-center justify-center mx-auto">
+                        Begin Test
+                    </button>
+                </div>
+            </div>
+
+            <!-- Step 2: The Quiz -->
+            <div id="step2" class="hidden step-transition">
+                 <div id="quiz-container" class="flex flex-col justify-between step-transition">
+                    <div>
+                        <div class="flex justify-between items-center mb-4">
+                            <h2 class="text-gray-600">Question <span id="question-number">1</span>/15</h2>
+                            <div id="timer" class="primary-accent-text font-bold text-lg">00:40</div>
+                        </div>
+                        <p id="question-text" class="question-text text-base md:text-lg text-gray-900 mb-6">Question text goes here...</p>
+                        <div id="answer-options" class="grid grid-cols-1 md:grid-cols-2 gap-4"></div>
+                    </div>
+                    <div class="text-center mt-8">
+                        <button id="next-question-btn" class="primary-accent-bg text-white font-bold py-3 px-12 rounded-lg shadow-md hover:opacity-90 transition-opacity">Next</button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- NEW Step: Debugging Challenge -->
+            <div id="step-debug" class="hidden step-transition">
+                <div id="debug-challenge-container" class="flex flex-col justify-between">
+                    <div>
+                        <div class="flex justify-between items-center mb-4">
+                            <h2 class="text-gray-800 font-bold">Live Debugging Challenge</h2>
+                            <div id="debug-timer" class="primary-accent-text font-bold text-lg">03:00</div>
+                        </div>
+                        <p id="debug-problem" class="text-gray-700 mb-4">Problem description goes here...</p>
+                        <textarea id="code-editor" class="w-full form-input"></textarea>
+                        <div id="test-results-container" class="mt-4 space-y-2 hidden">
+                            <h3 class="font-bold text-sm text-gray-800">Test Results:</h3>
+                            <div id="test-results-list"></div>
+                        </div>
+                    </div>
+                    <div class="text-center mt-8 flex items-center justify-center space-x-4">
+                        <button id="run-tests-btn" class="bg-gray-600 text-white font-bold py-3 px-8 rounded-lg shadow-md hover:bg-gray-700 transition-opacity">Run Tests</button>
+                        <button id="submit-challenge-btn" class="primary-accent-bg text-white font-bold py-3 px-8 rounded-lg shadow-md hover:opacity-90 transition-opacity">Submit Challenge</button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Step 3: Results -->
+            <div id="step3" class="hidden step-transition text-center">
+                <h1 class="text-gray-800">Test Complete!</h1>
+                <h2 class="text-gray-600 mb-4">Here is your result.</h2>
+                <div class="my-8">
+                    <p class="text-gray-700 text-lg">You Scored:</p>
+                    <p id="final-score" class="text-5xl font-bold primary-accent-text">12/15</p>
+                </div>
+                <p id="placement-message" class="text-lg font-semibold mb-6"></p>
+                <button id="email-cert-btn" class="primary-accent-bg text-white font-bold py-3 px-8 rounded-lg shadow-md hover:opacity-90 transition-opacity">Email Certificate</button>
+                <p id="certificate-eligibility-message" class="text-sm text-gray-500 mt-4 font-semibold hidden"></p>
+                
+                <hr class="my-8">
+
+                <!-- Full Quiz Review -->
+                <div id="review-section" class="hidden mt-8 text-left">
+                    <h1 class="text-gray-800 text-center">Full Quiz Review</h1>
+                    <h2 class="text-gray-600 text-center mb-4">Review your answers below.</h2>
+                    <div id="full-review-list" class="space-y-6"></div>
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    <!-- Certificate Validator Modal -->
+    <div id="validator-modal" class="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center p-4 hidden">
+        <div class="bg-white rounded-lg shadow-xl p-6 w-full max-w-md text-center">
+            <h1 class="text-gray-800 mb-2">Validate Certificate</h1>
+            <p class="text-gray-600 text-sm mb-4">Enter the certificate number to verify its authenticity.</p>
+            <input type="text" id="cert-id-input" placeholder="Enter Certificate Number (e.g., WPD-123...)" class="form-input w-full p-3 bg-gray-100 rounded-lg border-2 border-transparent mb-4">
+            <div id="validator-result" class="text-left hidden p-4 rounded-lg"></div>
+            <div class="flex items-center justify-center space-x-4">
+                <button id="validate-cert-btn" class="primary-accent-bg text-white font-bold py-2 px-6 rounded-lg shadow-md hover:opacity-90 flex items-center justify-center">Validate</button>
+                <button id="close-validator-btn" class="bg-gray-300 text-gray-800 font-bold py-2 px-6 rounded-lg shadow-md hover:bg-gray-400">Close</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        document.addEventListener('DOMContentLoaded', () => {
+            const googleSheetWebAppUrl = 'https://script.google.com/macros/s/AKfycbxOrXOf4inXr_0w-9q6ujyRTelfOBR9Ll6N7VWwbx-PPwWhrWI88BQSQJih2utm6Ldu/exec';
+            
+            // --- DOM ELEMENTS ---
+            const step1 = document.getElementById('step1');
+            const stepInstructions = document.getElementById('step-instructions');
+            const step2 = document.getElementById('step2');
+            const stepDebug = document.getElementById('step-debug');
+            const step3 = document.getElementById('step3');
+            
+            const showInstructionsBtn = document.getElementById('show-instructions-btn');
+            const startQuizBtn = document.getElementById('start-quiz-btn');
+            const nextQuestionBtn = document.getElementById('next-question-btn');
+            const runTestsBtn = document.getElementById('run-tests-btn');
+            const submitChallengeBtn = document.getElementById('submit-challenge-btn');
+
+            const fullNameInput = document.getElementById('fullName');
+            const emailInput = document.getElementById('email');
+            const phoneInput = document.getElementById('phone');
+            const portfolioLinkInput = document.getElementById('portfolioLink');
+            const errorContainer = document.getElementById('error-container');
+            const errorMessageEl = document.getElementById('error-message');
+            
+            const progressBarContainer = document.getElementById('progress-bar-container');
+            const progressBar = document.getElementById('progress-bar');
+            const quizContainer = document.getElementById('quiz-container');
+            const questionNumberEl = document.getElementById('question-number');
+            const questionTextEl = document.getElementById('question-text');
+            const answerOptionsEl = document.getElementById('answer-options');
+            const timerEl = document.getElementById('timer');
+            
+            const debugTimerEl = document.getElementById('debug-timer');
+            const debugProblemEl = document.getElementById('debug-problem');
+            const codeEditor = document.getElementById('code-editor');
+            const testResultsContainer = document.getElementById('test-results-container');
+            const testResultsList = document.getElementById('test-results-list');
+
+            const finalScoreEl = document.getElementById('final-score');
+            const placementMessageEl = document.getElementById('placement-message');
+            const emailCertBtn = document.getElementById('email-cert-btn');
+            const certificateEligibilityMessageEl = document.getElementById('certificate-eligibility-message');
+            const reviewSection = document.getElementById('review-section');
+            const fullReviewList = document.getElementById('full-review-list');
+            
+            const openValidatorBtn = document.getElementById('open-validator-btn');
+            const validatorModal = document.getElementById('validator-modal');
+            const closeValidatorBtn = document.getElementById('close-validator-btn');
+            const validateCertBtn = document.getElementById('validate-cert-btn');
+            const certIdInput = document.getElementById('cert-id-input');
+            const validatorResultEl = document.getElementById('validator-result');
+            
+            // --- QUIZ & CHALLENGE DATA ---
+            let quizQuestions = [];
+            let selectedDebugChallenge = {};
+            const questionBank = [
+                // Plugins & Architecture
+                { question: "When building a complex custom plugin, what is the primary benefit of using a class-based approach with a main plugin file that instantiates the class?", options: ["It uses less memory", "It's a WordPress.org requirement for submission", "It prevents global namespace pollution and improves code organization", "It makes the plugin faster"], answer: 2, rationale: "Encapsulating plugin logic within classes prevents function name collisions with other plugins/themes and provides a clean, maintainable structure." },
+                { question: "You need to add a settings page for your custom plugin. Which WordPress API is the most appropriate for this task?", options: ["The Transients API", "The Settings API", "The REST API", "The Widgets API"], answer: 1, rationale: "The Settings API provides a standardized way to create, register, and manage settings pages, ensuring they integrate correctly with the WordPress admin area." },
+                
+                // Elementor
+                { question: "A client wants a custom Elementor widget that displays dynamic data from an external API. Which Elementor hook would you use to register your custom widget class?", options: ["`elementor/widgets/register`", "`elementor/controls/register`", "`elementor/init`", "`elementor/frontend/after_enqueue_scripts`"], answer: 0, rationale: "The `elementor/widgets/register` action hook is the correct place to register new widget classes so Elementor recognizes them." },
+                { question: "An Elementor-built site is loading slowly due to a large number of widgets and animations. What is the MOST effective first step to optimize its performance?", options: ["Install more caching plugins", "Deactivate Elementor and rebuild the site", "Use Elementor's built-in 'Asset Loading' and 'Code Optimization' experiments", "Move the site to a more expensive hosting plan"], answer: 2, rationale: "Elementor's experimental features for optimizing asset loading (e.g., loading CSS/JS conditionally) and DOM output are powerful first-line tools for performance tuning." },
+                
+                // SEO
+                { question: "To improve SEO for a 'Recipe' custom post type, you need to add structured data (Schema.org). What is the most robust and update-safe method?", options: ["Manually add JSON-LD script tags to `single-recipe.php`", "Use a dedicated SEO plugin like Yoast or Rank Math which offers schema controls", "Hardcode the schema into the theme's header.php file", "Ask the client to add it in the post editor"], answer: 1, rationale: "Using a full-featured SEO plugin is the best practice. It handles the complexities of schema generation, avoids theme lock-in, and provides a UI for non-developers." },
+                { question: "What is the primary role of the `robots.txt` file in WordPress SEO?", options: ["It defines the XML sitemap location", "It prevents Google from indexing your site entirely", "It tells search engine crawlers which files or directories on your site they should not access", "It provides metadata for social sharing"], answer: 2, rationale: "`robots.txt` is a directive for crawlers. It's crucial for blocking access to admin areas (`/wp-admin/`) and other non-public parts of the site." },
+                
+                // Vulnerability & Security
+                { question: "A user-submitted comment field is displaying its content directly on the page. Which function should be used to prevent a potential Cross-Site Scripting (XSS) vulnerability?", options: ["`wp_kses_post()`", "`sanitize_text_field()`", "`esc_html()`", "`esc_sql()`"], answer: 2, rationale: "`esc_html()` is the correct function for escaping output that will be placed inside an HTML element, converting characters like `<` and `>` into their safe HTML entities." },
+                { question: "You are building a custom form that submits data via AJAX. What is the most critical security measure to implement in your PHP handler function to prevent unauthorized access?", options: ["Check if the user is an administrator", "Limit the rate of submissions from an IP address", "Check for a valid WordPress nonce passed with the AJAX request", "Use the `is_user_logged_in()` function"], answer: 2, rationale: "Nonce verification is essential for all admin-side actions, including AJAX, to confirm the request originated from the user's session and is not a CSRF attack." },
+
+                // Hosting & Performance
+                { question: "A high-traffic WooCommerce site is experiencing slow checkout processes during peak hours on a shared hosting plan. What is the MOST appropriate hosting recommendation?", options: ["Stay on shared hosting but install a caching plugin", "Upgrade to a Managed WordPress Hosting plan with server-side caching and object caching support (e.g., Redis)", "Move to the cheapest VPS available", "Use a free CDN service"], answer: 1, rationale: "Shared hosting is inadequate for dynamic, database-intensive sites like WooCommerce. Managed hosting provides optimized environments, server-level caching, and support for object caching, which are crucial for performance." },
+                { question: "What is the purpose of the WordPress Transients API?", options: ["To create temporary database tables", "To securely store user passwords", "To store the results of complex or remote queries for a set period of time, reducing server load", "To handle internationalization and translations"], answer: 2, rationale: "Transients are a form of caching. They are perfect for temporarily storing data that is expensive to generate, like results from a remote API call, improving performance significantly." },
+
+                // Advanced Development
+                { question: "You need to create a custom REST API endpoint `/wp-json/myplugin/v1/author-posts/` that accepts an author ID. How do you register this route?", options: ["Using the `add_rewrite_rule` function", "By creating a page with the slug 'author-posts'", "Using the `register_rest_route` function hooked into `rest_api_init`", "By adding a new method to the `WP_REST_Controller` class"], answer: 2, rationale: "The `register_rest_route` function, called within the `rest_api_init` action hook, is the official and correct method for creating custom REST API endpoints." },
+                { question: "What is the primary difference between `get_post_meta()` and `Youtube()`?", options: ["There is no difference; `Youtube` is an alias", "`get_post_meta` is faster", "`get_post_meta` is a specific wrapper for posts, while `Youtube` is the generic function that can retrieve meta for posts, users, terms, etc.", "`Youtube` can only be used in the admin area"], answer: 2, rationale: "`Youtube` is the core function. Functions like `get_post_meta`, `get_user_meta`, etc., are convenient wrappers around `Youtube` for specific object types." },
+                { question: "A `WP_Query` is not returning the correct posts when filtering by a custom field (meta query). What is a common mistake that could cause this?", options: ["The `post_type` is not specified", "Forgetting to call `wp_reset_postdata()` after the loop", "The `meta_query` `compare` operator is incorrect (e.g., using `=` instead of `LIKE` for partial matches)", "The `posts_per_page` is set to -1"], answer: 2, rationale: "The `meta_query` is highly specific. A common error is using the wrong `compare` operator or having an incorrect data type, leading to the query not matching any posts." },
+                { question: "Which WP-CLI command would you use to completely regenerate all thumbnail sizes for every image in the media library?", options: ["`wp media regenerate --all`", "`wp media thumbnails-regen`", "`wp media regenerate --yes`", "`wp image-regenerate --force`"], answer: 2, rationale: "`wp media regenerate` is the command for this purpose, and the `--yes` flag is crucial to skip the confirmation prompt for every image, making it feasible for large libraries." },
+                { question: "You need to add a custom column to the 'All Posts' admin screen. Which two hooks are typically required?", options: ["`manage_posts_columns` and `manage_posts_custom_column`", "`add_admin_column` and `display_admin_column`", "`posts_columns` and `posts_column_content`", "`admin_head` and `admin_footer`"], answer: 0, rationale: "You use the `manage_{$post_type}_posts_columns` filter to add the column header, and the `manage_{$post_type}_posts_custom_column` action to populate the data for each post in that column." }
+            ];
+
+            const debugChallengeBank = [
+                 // #1 - Enqueue Script
+                {
+                    problem: "This code in `functions.php` is meant to add a JavaScript file to the site's footer, but it's not working correctly. Find and fix the bugs.",
+                    buggyCode: `function my_custom_script() {
+    wp_enqueue_script( 'my-script', get_stylesheet_directory_uri() . '/js/custom.js', [], '1.0', false );
+}
+add_action('wp_head', 'my_custom_script');`,
+                    keywords: ['wp_enqueue_scripts', 'true'],
+                    explanation: "1. **Incorrect Hook:** The `wp_head` action is the wrong place to enqueue scripts. The correct hook is `wp_enqueue_scripts`.<br>2. **Incorrect Footer Argument:** The last argument of `wp_enqueue_script` determines if the script is loaded in the footer. `false` (the default) loads it in the head. To load it in the footer, this should be `true`."
+                },
+                // #2 - WP_Query Loop
+                {
+                    problem: "This `WP_Query` loop should display the titles of the 3 most recent 'event' posts in an unordered list, but it's not showing anything. Fix the loop.",
+                    buggyCode: `$args = array(
+    'post_type' => 'event',
+    'posts_per_page' => 3
+);
+$events = new WP_Query($args);
+if ($events->have_posts) {
+    echo '<ul>';
+    while ($events->have_posts()) {
+        echo '<li>' . get_the_title() . '</li>';
+    }
+    echo '</ul>';
+    wp_reset_postdata();
+}`,
+                    keywords: ['have_posts()', 'the_post()'],
+                    explanation: "1. **Incorrect Method Call:** `have_posts` is a method, not a property. It must be called as a function: `$events->have_posts()`.<br>2. **Missing `the_post()`:** Inside the loop, you must call `$events->the_post()` to set up the global `$post` object so that functions like `get_the_title()` know which post to work with."
+                },
+                // #3 - Shortcode
+                {
+                    problem: "The developer tried to create a shortcode `[current_year]` to display the current year, but it just outputs the text `[current_year]` instead. Fix the shortcode registration.",
+                    buggyCode: `function display_current_year() {
+    return date('Y');
+}
+add_shortcode('display_current_year', '[current_year]');`,
+                    keywords: ["add_shortcode('current_year'", "'display_current_year')"],
+                    explanation: "The arguments for `add_shortcode()` are in the wrong order. The first argument should be the shortcode tag (the text in the brackets), and the second argument should be the name of the callback function. The correct call is `add_shortcode('current_year', 'display_current_year');`."
+                },
+                // #4 - AJAX Nonce
+                {
+                    problem: "This AJAX handler for a contact form is insecure. It processes the form data without verifying where the request came from. Add a proper WordPress nonce check.",
+                    buggyCode: `add_action('wp_ajax_my_contact_form', 'my_contact_form_handler');
+
+function my_contact_form_handler() {
+    // No security check!
+    $name = sanitize_text_field($_POST['name']);
+    // ... process and email form ...
+    wp_send_json_success();
+}`,
+                    keywords: ['check_ajax_referer', 'wp_verify_nonce'],
+                    explanation: "The handler is missing a nonce check, making it vulnerable to CSRF attacks. You must add `check_ajax_referer('my_form_action', 'security');` (or a similar `wp_verify_nonce` check) at the beginning of the function to validate the request."
+                },
+                // #5 - Meta Query
+                {
+                    problem: "This `WP_Query` is supposed to fetch all 'products' that have a meta key of '_stock_status' with a value of 'instock'. It's returning all products instead. Fix the meta query.",
+                    buggyCode: `$args = array(
+    'post_type' => 'product',
+    'meta_key' => '_stock_status',
+    'meta_value' => 'instock'
+);
+$products = new WP_Query($args);`,
+                    keywords: ['meta_query', "'key'", "'value'"],
+                    explanation: "When querying by meta key and value, you must use a `meta_query` array. The arguments `meta_key` and `meta_value` directly on the top level are only for a single, simple comparison and often don't work as expected for more complex queries. The fix is to wrap it: `'meta_query' => array( array( 'key' => '_stock_status', 'value' => 'instock' ) )`."
+                },
+                // #6 - Unescaped Output
+                {
+                    problem: "This code gets a custom field named 'author_bio' and displays it. However, it's vulnerable to a stored XSS attack if the bio contains malicious scripts. Secure the output.",
+                    buggyCode: `// In single.php
+$author_bio = get_post_meta( get_the_ID(), 'author_bio', true );
+if ( $author_bio ) {
+    echo '<div class="author-bio">' . $author_bio . '</div>';
+}`,
+                    keywords: ['esc_html', 'wp_kses_post'],
+                    explanation: "The `$author_bio` variable is being echoed directly without sanitization. This is a security risk. To fix this, you must escape the output. `esc_html($author_bio)` is a good choice if no HTML is allowed, or `wp_kses_post($author_bio)` if you need to allow some basic HTML tags."
+                },
+                // #7 - REST API Route
+                {
+                    problem: "The developer is trying to register a custom REST API route, but it's not appearing when they visit `/wp-json/`. What is wrong with the hook registration?",
+                    buggyCode: `function my_awesome_route() {
+    register_rest_route( 'myplugin/v1', '/settings', array(
+        'methods' => 'GET',
+        'callback' => 'my_callback_function',
+    ) );
+}
+add_action('init', 'my_awesome_route');`,
+                    keywords: ['rest_api_init'],
+                    explanation: "REST API routes should not be registered on the `init` hook. The correct and official hook for this purpose is `rest_api_init`. Changing the hook to `add_action('rest_api_init', 'my_awesome_route');` will fix the issue."
+                },
+                // #8 - Elementor Control
+                {
+                    problem: "This snippet for a custom Elementor widget is supposed to add a text input control for a title, but the control doesn't appear in the editor. Fix the control registration method.",
+                    buggyCode: `class My_Widget extends \\Elementor\\Widget_Base {
+    // ... other methods
+    protected function _register_controls() {
+        $this->start_controls_section( 'section_title', [ 'label' => 'Title' ] );
+        $this->add_control( 'title', [ 'label' => 'Title Text', 'type' => 'text' ] );
+        $this->end_controls_section();
+    }
+}`,
+                    keywords: ['controls_manager::text', 'elementor\\controls_manager'],
+                    explanation: "The `type` in `add_control` should not be a string. It should use the class constants provided by Elementor for controls. The correct way is `'type' => \\Elementor\\Controls_Manager::TEXT`."
+                },
+                // #9 - WooCommerce Price Filter
+                {
+                    problem: "This filter is supposed to add a 10% surcharge to all product prices in WooCommerce, but it's causing a fatal error. What is wrong with the function signature?",
+                    buggyCode: `add_filter('woocommerce_product_get_price', 'add_custom_surcharge');
+function add_custom_surcharge( $price ) {
+    $surcharge = $price * 0.10;
+    return $price + $surcharge;
+}`,
+                    keywords: [', $product'],
+                    explanation: "The `woocommerce_product_get_price` filter passes two arguments to its callback function: `$price` and the `WC_Product` object `$product`. The function is only defined to accept one, causing a mismatch and an error. The correct signature is `function add_custom_surcharge( $price, $product )`."
+                },
+                // #10 - Transient Logic
+                {
+                    problem: "This function is supposed to fetch and cache remote data using a transient for 1 hour. However, it's making a remote request on every page load. Fix the caching logic.",
+                    buggyCode: `function get_remote_data() {
+    $data = wp_remote_get('https://api.example.com/data');
+    set_transient('my_remote_data', $data, 3600);
+    return get_transient('my_remote_data');
+}`,
+                    keywords: ['get_transient', 'if ( false ==='],
+                    explanation: "The code sets the transient on every run, but it never checks if a valid, unexpired transient already exists. You must first check if `get_transient('my_remote_data')` returns a value. Only if it returns `false` should you make the remote request and then set the new transient."
+                }
+            ];
+            
+            let currentQuestionIndex = 0;
+            let score = 0;
+            let quizTimerInterval, debugTimerInterval;
+            let userData = {};
+            let userAnswers = [];
+            let debugData = {};
+            
+            document.addEventListener('contextmenu', event => event.preventDefault());
+            
+            function generateCertificateNumber() {
+                const timestamp = Date.now();
+                const randomPart = Math.random().toString(36).substr(2, 5).toUpperCase();
+                return `WPD-${timestamp}-${randomPart}`;
+            }
+
+            function transitionToStep(from, to) {
+                from.classList.remove('fade-in');
+                from.classList.add('fade-out');
+                setTimeout(() => {
+                    from.classList.add('hidden');
+                    to.classList.remove('hidden');
+                    requestAnimationFrame(() => {
+                        to.classList.add('fade-in');
+                        to.classList.remove('fade-out');
+                    });
+                }, 300);
+            }
+
+            function validateForm() {
+                const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+                const phoneRegex = /^[6-9]\d{9}$/;
+                const urlRegex = /^(https?:\/\/)?([\da-z\.-]+)\.([a-z\.]{2,6})([\/\w \.-]*)*\/?$/;
+                if (!fullNameInput.value || !emailInput.value || !phoneInput.value || !portfolioLinkInput.value) { errorMessageEl.textContent = "Please fill out all fields."; errorContainer.classList.remove('hidden'); return false; }
+                if (!emailRegex.test(emailInput.value)) { errorMessageEl.textContent = "Please enter a valid email address."; errorContainer.classList.remove('hidden'); return false; }
+                if (!phoneRegex.test(phoneInput.value)) { errorMessageEl.textContent = "Please enter a valid 10-digit Indian phone number."; errorContainer.classList.remove('hidden'); return false; }
+                if (!urlRegex.test(portfolioLinkInput.value)) { errorMessageEl.textContent = "Please enter a valid portfolio or GitHub URL."; errorContainer.classList.remove('hidden'); return false; }
+                errorContainer.classList.add('hidden');
+                return true;
+            }
+
+            async function showInstructions() {
+                if (!validateForm()) return;
+
+                showInstructionsBtn.innerHTML = `<span class="spinner"></span> Verifying...`;
+                showInstructionsBtn.disabled = true;
+
+                try {
+                    const response = await fetch(`${googleSheetWebAppUrl}?email=${encodeURIComponent(emailInput.value)}`);
+                    const result = await response.json();
+
+                    if (result.isDuplicate) {
+                        errorMessageEl.textContent = "This email address has already been used for an assessment.";
+                        errorContainer.classList.remove('hidden');
+                        showInstructionsBtn.innerHTML = `Next`;
+                        showInstructionsBtn.disabled = false;
+                        return;
+                    }
+
+                    userData = { 
+                        name: fullNameInput.value, 
+                        email: emailInput.value, 
+                        phone: phoneInput.value, 
+                        portfolio: portfolioLinkInput.value,
+                        certificateNumber: generateCertificateNumber() 
+                    };
+                    transitionToStep(step1, stepInstructions);
+
+                } catch (err) {
+                    console.error("Verification error:", err);
+                    errorMessageEl.textContent = "Could not verify email. Please try again.";
+                    errorContainer.classList.remove('hidden');
+                    showInstructionsBtn.innerHTML = `Next`;
+                    showInstructionsBtn.disabled = false;
+                }
+            }
+
+            function startQuiz() {
+                quizQuestions = [...questionBank].sort(() => 0.5 - Math.random()).slice(0, 15);
+                progressBarContainer.classList.remove('hidden');
+                updateProgressBar();
+                transitionToStep(stepInstructions, step2);
+                loadQuestion();
+            }
+            
+            function updateProgressBar() {
+                const totalSteps = quizQuestions.length + 1;
+                const completedSteps = currentQuestionIndex;
+                const progress = (completedSteps / totalSteps) * 100;
+                progressBar.style.width = `${progress}%`;
+            }
+
+            function loadQuestion() {
+                 if (currentQuestionIndex < quizQuestions.length) {
+                    const question = quizQuestions[currentQuestionIndex];
+                    questionNumberEl.textContent = `${currentQuestionIndex + 1}`;
+                    questionTextEl.innerHTML = question.question;
+                    answerOptionsEl.innerHTML = '';
+                    question.options.forEach((option, index) => {
+                        const button = document.createElement('button');
+                        button.innerHTML = option.replace(/</g, "&lt;").replace(/>/g, "&gt;"); // Sanitize HTML in options
+                        button.classList.add('answer-option', 'w-full', 'p-4', 'bg-gray-50', 'rounded-lg', 'text-left', 'hover:bg-gray-100');
+                        button.dataset.index = index;
+                        button.addEventListener('click', () => selectAnswer(button));
+                        answerOptionsEl.appendChild(button);
+                    });
+                    nextQuestionBtn.textContent = currentQuestionIndex === quizQuestions.length - 1 ? 'Finish Quiz' : 'Next';
+                    startQuizTimer();
+                }
+            }
+            
+            function startQuizTimer() {
+                let timeLeft = 40;
+                timerEl.textContent = `00:40`;
+                timerEl.classList.remove('text-red-500');
+                quizTimerInterval = setInterval(() => {
+                    timeLeft--;
+                    const seconds = String(timeLeft).padStart(2, '0');
+                    timerEl.textContent = `00:${seconds}`;
+                    if (timeLeft < 10) timerEl.classList.add('text-red-500');
+                    if (timeLeft <= 0) {
+                        clearInterval(quizTimerInterval);
+                        handleNextQuestion(false);
+                    }
+                }, 1000);
+            }
+
+            function selectAnswer(button) {
+                resetAnswerStyles();
+                button.classList.add('selected');
+            }
+            
+            function resetAnswerStyles() {
+                document.querySelectorAll('.answer-option').forEach(btn => btn.classList.remove('selected'));
+            }
+
+            function handleNextQuestion(answered = true) {
+                clearInterval(quizTimerInterval);
+                const selectedOption = document.querySelector('.answer-option.selected');
+                let selectedAnswerIndex = -1; 
+
+                if (answered && selectedOption) {
+                    selectedAnswerIndex = parseInt(selectedOption.dataset.index);
+                    if (selectedAnswerIndex === quizQuestions[currentQuestionIndex].answer) score++;
+                }
+                userAnswers.push({
+                    question: quizQuestions[currentQuestionIndex].question,
+                    userAnswer: selectedAnswerIndex,
+                    correctAnswer: quizQuestions[currentQuestionIndex].answer,
+                    options: quizQuestions[currentQuestionIndex].options,
+                    rationale: quizQuestions[currentQuestionIndex].rationale
+                });
+                
+                currentQuestionIndex++;
+                updateProgressBar();
+                
+                if (currentQuestionIndex < quizQuestions.length) {
+                    loadQuestion();
+                } else {
+                    transitionToStep(step2, stepDebug);
+                    startDebugChallenge();
+                }
+            }
+            
+            function startDebugChallenge() {
+                const randomIndex = Math.floor(Math.random() * debugChallengeBank.length);
+                selectedDebugChallenge = debugChallengeBank[randomIndex];
+
+                debugProblemEl.textContent = selectedDebugChallenge.problem;
+                codeEditor.value = selectedDebugChallenge.buggyCode;
+                startDebugTimer();
+            }
+
+            function startDebugTimer() {
+                let timeLeft = 180; // 3 minutes
+                debugTimerInterval = setInterval(() => {
+                    timeLeft--;
+                    const minutes = String(Math.floor(timeLeft / 60)).padStart(2, '0');
+                    const seconds = String(timeLeft % 60).padStart(2, '0');
+                    debugTimerEl.textContent = `${minutes}:${seconds}`;
+                    if (timeLeft < 60) debugTimerEl.classList.add('text-red-500');
+                    if (timeLeft <= 0) {
+                        clearInterval(debugTimerInterval);
+                        finishChallenge();
+                    }
+                }, 1000);
+            }
+
+            function runTests() {
+                const userCode = codeEditor.value.toLowerCase().replace(/\s+/g, ''); // Compact code for easier keyword matching
+                testResultsList.innerHTML = '';
+                testResultsContainer.classList.remove('hidden');
+                
+                let allPassed = false;
+                // Check if all required keywords for the specific challenge are present
+                if (selectedDebugChallenge.keywords) {
+                    allPassed = selectedDebugChallenge.keywords.every(kw => userCode.includes(kw.toLowerCase().replace(/\s+/g, '')));
+                }
+
+                const resultItem = document.createElement('div');
+                resultItem.className = 'test-result-item p-2 rounded';
+                
+                if (allPassed) {
+                    resultItem.innerHTML = `<span class="font-bold text-green-600">Test: PASSED</span><br>Correct conceptual approach detected.`;
+                    resultItem.classList.add('bg-green-100');
+                } else {
+                    resultItem.innerHTML = `<span class="font-bold text-red-600">Test: FAILED</span><br>The core concept was not correctly implemented. Check the explanation after submitting.`;
+                    resultItem.classList.add('bg-red-100');
+                }
+
+                testResultsList.appendChild(resultItem);
+                return allPassed;
+            }
+
+            function finishChallenge() {
+                clearInterval(debugTimerInterval);
+                const allTestsPassed = runTests();
+                
+                if (allTestsPassed) {
+                    score++;
+                }
+
+                debugData = {
+                    problem: selectedDebugChallenge.problem,
+                    submittedCode: codeEditor.value,
+                    testsPassed: allTestsPassed,
+                    explanation: selectedDebugChallenge.explanation
+                };
+                
+                progressBar.style.width = `100%`;
+
+                transitionToStep(stepDebug, step3);
+                showResults();
+            }
+
+            function showResults() {
+                finalScoreEl.textContent = `${score}/${quizQuestions.length + 1}`;
+                
+                const percentage = (score / (quizQuestions.length + 1)) * 100;
+                 if (percentage >= 65) {
+                    emailCertBtn.classList.remove('hidden');
+                } else {
+                    certificateEligibilityMessageEl.textContent = "A score of 65% is required to pass and receive a certificate.";
+                    certificateEligibilityMessageEl.classList.remove('hidden');
+                    emailCertBtn.classList.add('hidden');
+                }
+                
+                if (percentage > 85) {
+                    placementMessageEl.textContent = "Excellent score! We'll be in touch regarding next steps.";
+                    placementMessageEl.classList.add('text-green-600');
+                } else {
+                    placementMessageEl.textContent = "Thank you for taking the test. We appreciate your time.";
+                    placementMessageEl.classList.add('text-gray-600');
+                }
+                
+                sendDataToBackend();
+                populateFullReview();
+            }
+            
+            function populateFullReview() {
+                reviewSection.classList.remove('hidden');
+                fullReviewList.innerHTML = '';
+                userAnswers.forEach((answer, index) => {
+                    const isCorrect = answer.userAnswer === answer.correctAnswer;
+                    let userAnswerText = (answer.userAnswer === -1) ? '<span class="font-semibold text-gray-600">Not Answered</span>' : answer.options[answer.userAnswer].replace(/</g, "&lt;").replace(/>/g, "&gt;");
+                    let correctAnswerText = answer.options[answer.correctAnswer].replace(/</g, "&lt;").replace(/>/g, "&gt;");
+
+                    const reviewItem = document.createElement('div');
+                    reviewItem.className = `p-4 border rounded-lg ${isCorrect ? 'bg-green-50 border-green-200' : 'bg-red-50 border-red-200'}`;
+                    reviewItem.innerHTML = `
+                        <p class="font-semibold text-gray-800">${index + 1}. ${answer.question}</p>
+                        <p class="text-sm mt-2">Your Answer: <span class="${isCorrect ? 'text-green-700 font-bold' : 'text-red-700 font-bold'}">${userAnswerText}</span></p>
+                        ${!isCorrect ? `<p class="text-sm mt-1">Correct Answer: <span class="text-green-700 font-bold">${correctAnswerText}</span></p>` : ''}
+                        <div class="mt-3 pt-3 border-t border-gray-200">
+                           <p class="text-xs text-gray-500"><span class="font-bold">Rationale:</span> ${answer.rationale}</p>
+                        </div>`;
+                    fullReviewList.appendChild(reviewItem);
+                });
+
+                const debugReviewItem = document.createElement('div');
+                const testsPassed = debugData.testsPassed;
+                debugReviewItem.className = `p-4 border rounded-lg ${testsPassed ? 'bg-green-50 border-green-200' : 'bg-red-50 border-red-200'}`;
+                debugReviewItem.innerHTML = `
+                    <p class="font-semibold text-gray-800">Debugging Challenge: ${debugData.problem}</p>
+                    <p class="text-sm mt-2 font-bold">Your Submission:</p>
+                    <pre class="text-xs bg-gray-800 text-white p-2 rounded mt-1 whitespace-pre-wrap"><code>${debugData.submittedCode.replace(/</g, "&lt;").replace(/>/g, "&gt;")}</code></pre>
+                    <p class="text-sm mt-2">Result: <span class="${testsPassed ? 'text-green-700 font-bold' : 'text-red-700 font-bold'}">${testsPassed ? 'All tests passed' : 'Some tests failed'}</span></p>
+                    <div class="mt-3 pt-3 border-t border-gray-200">
+                        <p class="text-xs text-gray-500"><span class="font-bold">Explanation of Bugs:</span><br>${debugData.explanation}</p>
+                    </div>
+                `;
+                fullReviewList.appendChild(debugReviewItem);
+            }
+
+            function sendDataToBackend() {
+                const finalData = { 
+                    ...userData, 
+                    score: `${score}/${quizQuestions.length + 1}`,
+                    debugChallengeSubmission: JSON.stringify(debugData),
+                    debugTestStatus: debugData.testsPassed ? 'Pass' : 'Fail'
+                };
+                fetch(googleSheetWebAppUrl, { method: 'POST', mode: 'no-cors', cache: 'no-cache', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(finalData) })
+                  .then(() => console.log("Candidate data sent successfully."))
+                  .catch(err => console.error("Error sending data:", err));
+            }
+            
+            async function emailCertificate() {
+                emailCertBtn.innerHTML = `<span class="spinner"></span> Sending...`;
+                emailCertBtn.disabled = true;
+
+                const pdf = generateCertificatePdf(userData.name, new Date().toLocaleDateString('en-GB'), userData.certificateNumber, `${score}/${quizQuestions.length + 1}`);
+                const pdfBase64 = pdf.output('datauristring').split(',')[1];
+
+                const emailData = {
+                    action: 'sendEmail',
+                    email: userData.email,
+                    name: userData.name,
+                    pdfData: pdfBase64,
+                    certType: 'WordPress' // Specify cert type
+                };
+
+                try {
+                    await fetch(googleSheetWebAppUrl, {
+                        method: 'POST',
+                        mode: 'no-cors',
+                        cache: 'no-cache',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify(emailData)
+                    });
+                    emailCertBtn.innerHTML = `✓ Email Sent!`;
+                    emailCertBtn.classList.replace('primary-accent-bg', 'bg-green-600');
+                } catch (err) {
+                    console.error("Email sending error:", err);
+                    emailCertBtn.innerHTML = `Email Failed`;
+                    emailCertBtn.classList.replace('primary-accent-bg', 'bg-red-600');
+                    emailCertBtn.disabled = false;
+                }
+            }
+
+            function generateCertificatePdf(name, date, certId, finalScore) {
+                window.jsPDF = window.jspdf.jsPDF;
+                const pdf = new jsPDF({ orientation: 'landscape', unit: 'pt', format: 'a4' });
+
+                const pageWidth = pdf.internal.pageSize.getWidth();
+                const pageHeight = pdf.internal.pageSize.getHeight();
+                const margin = 30;
+
+                pdf.setDrawColor('#0073AA'); // WP Blue
+                pdf.setLineWidth(2);
+                pdf.rect(margin, margin, pageWidth - margin * 2, pageHeight - margin * 2);
+
+                pdf.setFont('helvetica', 'bold');
+                pdf.setFontSize(20);
+                pdf.setTextColor('#333333');
+                pdf.text('Advanced WordPress Developer Assessment', pageWidth / 2, margin + 50, { align: 'center' });
+
+                pdf.setFont('helvetica', 'normal');
+                pdf.setFontSize(14);
+                pdf.setTextColor('#555555');
+                pdf.text('Certificate of Achievement', pageWidth / 2, margin + 90, { align: 'center' });
+
+                pdf.setFontSize(40);
+                pdf.setTextColor('#0073AA'); // WP Blue
+                pdf.text(name.toUpperCase(), pageWidth / 2, pageHeight / 2 - 40, { align: 'center' });
+                
+                const nameWidth = pdf.getStringUnitWidth(name.toUpperCase()) * 40 / pdf.internal.scaleFactor;
+                pdf.setLineWidth(1.5);
+                pdf.line((pageWidth - nameWidth) / 2, pageHeight / 2 - 30, (pageWidth + nameWidth) / 2, pageHeight / 2 - 30);
+
+                pdf.setFont('helvetica', 'bold');
+                pdf.setFontSize(16);
+                pdf.setTextColor('#333333');
+                pdf.text(`FINAL SCORE: ${finalScore}`, pageWidth / 2, pageHeight / 2 + 10, { align: 'center' });
+
+                pdf.setFont('helvetica', 'normal');
+                pdf.setFontSize(14);
+                pdf.text('Has successfully passed the', pageWidth / 2, pageHeight / 2 + 50, { align: 'center' });
+                pdf.setFont('helvetica', 'bold');
+                pdf.setFontSize(16);
+                pdf.text('Advanced WordPress Developer Challenge', pageWidth / 2, pageHeight / 2 + 70, { align: 'center' });
+                
+                const footerY = pageHeight - margin - 40;
+                pdf.setLineWidth(0.5);
+                pdf.setTextColor('#555555');
+                pdf.setFontSize(10);
+                
+                pdf.line(margin + 50, footerY + 5, margin + 250, footerY + 5);
+                pdf.text(date, margin + 150, footerY, { align: 'center' });
+                pdf.setFontSize(8);
+                pdf.text('DATE OF ISSUE', margin + 150, footerY + 20, { align: 'center' });
+                
+                pdf.line(pageWidth - margin - 250, footerY + 5, pageWidth - margin - 50, footerY + 5);
+                pdf.setFontSize(10);
+                pdf.text(certId, pageWidth - margin - 150, footerY, { align: 'center' });
+                pdf.setFontSize(8);
+                pdf.text('CERTIFICATE ID', pageWidth - margin - 150, footerY + 20, { align: 'center' });
+                
+                return pdf;
+            }
+            
+            function openValidator() {
+                validatorModal.classList.remove('hidden');
+            }
+
+            function closeValidator() {
+                validatorModal.classList.add('hidden');
+                certIdInput.value = '';
+                validatorResultEl.innerHTML = '';
+                validatorResultEl.classList.add('hidden');
+            }
+
+            async function validateCertificate() {
+                const certId = certIdInput.value.trim();
+                if (!certId) {
+                    validatorResultEl.innerHTML = `<p class="text-red-700 font-bold p-2">Please enter a Certificate Number.</p>`;
+                    validatorResultEl.classList.remove('hidden', 'bg-green-100');
+                    validatorResultEl.classList.add('bg-red-100');
+                    return;
+                }
+
+                validateCertBtn.innerHTML = `<span class="spinner"></span> Validating...`;
+                validateCertBtn.disabled = true;
+
+                try {
+                    const response = await fetch(`${googleSheetWebAppUrl}?certId=${encodeURIComponent(certId)}`);
+                    const result = await response.json();
+                    
+                    validatorResultEl.classList.remove('hidden');
+                    if (result.found) {
+                        const issueDate = new Date(result.timestamp).toLocaleDateString('en-GB');
+                        validatorResultEl.classList.remove('bg-red-100');
+                        validatorResultEl.classList.add('bg-green-100');
+                        validatorResultEl.innerHTML = `
+                            <div class="flex items-center text-green-800">
+                                <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" fill="currentColor" class="bi bi-patch-check-fill mr-3 flex-shrink-0" viewBox="0 0 16 16"><path d="M10.067.87a2.89 2.89 0 0 0-4.134 0l-.622.638-.89-.011a2.89 2.89 0 0 0-2.924 2.924l.01.89-.636.622a2.89 2.89 0 0 0 0 4.134l.637.622-.011.89a2.89 2.89 0 0 0 2.924 2.924l.89-.01.622.636a2.89 2.89 0 0 0 4.134 0l.622-.637.89.011a2.89 2.89 0 0 0 2.924-2.924l-.01-.89.636-.622a2.89 2.89 0 0 0 0-4.134l-.637-.622.011-.89a2.89 2.89 0 0 0-2.924-2.924l-.89.01-.622-.636zm.287 5.984-3 3a.5.5 0 0 1-.708 0l-1.5-1.5a.5.5 0 1 1 .708-.708L7 8.793l2.646-2.647a.5.5 0 0 1 .708.708z"/></svg>
+                                <div>
+                                    <p class="font-bold">Certificate Valid</p>
+                                    <p class="text-sm">Issued to: <strong class="font-semibold">${result.name}</strong></p>
+                                    <p class="text-sm">Score: <strong class="font-semibold">${result.score}</strong> on ${issueDate}</p>
+                                </div>
+                            </div>
+                        `;
+                    } else {
+                        validatorResultEl.classList.remove('bg-green-100');
+                        validatorResultEl.classList.add('bg-red-100');
+                        validatorResultEl.innerHTML = `<p class="text-red-700 font-bold p-2">Certificate Not Found or Invalid.</p>`;
+                    }
+                } catch (error) {
+                    console.error("Validation error:", error);
+                    validatorResultEl.classList.remove('hidden', 'bg-green-100');
+                    validatorResultEl.classList.add('bg-red-100');
+                    validatorResultEl.innerHTML = `<p class="text-red-700 font-bold p-2">An error occurred during validation. Please try again.</p>`;
+                } finally {
+                    validateCertBtn.innerHTML = `Validate`;
+                    validateCertBtn.disabled = false;
+                }
+            }
+
+            // --- EVENT LISTENERS ---
+            showInstructionsBtn.addEventListener('click', showInstructions);
+            startQuizBtn.addEventListener('click', startQuiz);
+            nextQuestionBtn.addEventListener('click', () => handleNextQuestion(true));
+            runTestsBtn.addEventListener('click', runTests);
+            submitChallengeBtn.addEventListener('click', finishChallenge);
+            emailCertBtn.addEventListener('click', emailCertificate);
+            openValidatorBtn.addEventListener('click', openValidator);
+            closeValidatorBtn.addEventListener('click', closeValidator);
+            validateCertBtn.addEventListener('click', validateCertificate);
+            
+        });
+    </script>
+
+</body>
+</html>
+
